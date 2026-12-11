@@ -77,6 +77,11 @@ const checkAvailabilityTool = {
         type: "string",
         description: "The requested check-out date in YYYY-MM-DD format.",
       },
+      numGuests: {
+        type: "integer",
+        description:
+          "Number of guests requested by the user. Include this whenever the user specifies a guest count.",
+      },
     },
     required: ["cabinNumber", "startDate", "endDate"],
   },
@@ -198,12 +203,26 @@ async function getCabinAvailabilityDetails({
 }
 
 // Public function used by the AI availability tool.
-async function checkAvailabilityForAI({ cabinNumber, startDate, endDate }) {
+async function checkAvailabilityForAI({
+  cabinNumber,
+  startDate,
+  endDate,
+  numGuests,
+}) {
+  if (
+    numGuests !== undefined &&
+    (!Number.isInteger(numGuests) || numGuests < 1)
+  ) {
+    throw new Error("Guest count must be a positive integer.");
+  }
+
   const result = await getCabinAvailabilityDetails({
     cabinNumber,
     startDate,
     endDate,
   });
+
+  const maxCapacity = result.cabin.maxCapacity;
 
   return {
     cabinNumber: result.cabinNumber,
@@ -211,8 +230,10 @@ async function checkAvailabilityForAI({ cabinNumber, startDate, endDate }) {
     startDate: result.startDate,
     endDate: result.endDate,
     available: result.available,
-    maxCapacity: result.cabin.maxCapacity,
+    maxCapacity,
     nightlyPrice: result.cabin.regularPrice - result.cabin.discount,
+    numGuests: numGuests ?? null,
+    suitableForGuests: numGuests === undefined || numGuests <= maxCapacity,
   };
 }
 
@@ -320,6 +341,12 @@ async function createInteraction(model, input, previousInteractionId) {
       - Never claim that a reservation is confirmed just because
         the preparation tool succeeded.
       - Do not treat a tool call as proof of guest consent.
+
+      - When the guest specifies a number of guests, always pass
+        that number as numGuests when calling check_availability.
+      - Do not omit the guest count when it is provided.
+      - Do not describe a cabin as suitable for the guest's party
+        unless the application confirms its capacity is sufficient.
     `,
   });
 }
@@ -607,7 +634,7 @@ export async function POST(request) {
     // 8. Return the reply without exposing the Gemini interaction ID.
     // Build structured data for available cabin cards.
     const availableCabins = availabilityResults
-      .filter((result) => result.available)
+      .filter((result) => result.available && result.suitableForGuests)
       .map((result) => ({
         cabinNumber: result.cabinNumber,
         cabinName: result.cabinName,
