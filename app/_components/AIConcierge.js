@@ -301,13 +301,13 @@ export default function AIConcierge({ initialOpen = false }) {
                     <ReactMarkdown
                       components={{
                         p: ({ children }) => (
-                          <p className="mb-3 last:mb-0 leading-relaxed">
+                          <p className="mb-1 last:mb-0 leading-snug">
                             {children}
                           </p>
                         ),
 
                         ul: ({ children }) => (
-                          <ul className="list-disc pl-5 mb-3 space-y-2">
+                          <ul className="list-disc pl-5 mb-2 space-y-1">
                             {children}
                           </ul>
                         ),
@@ -319,7 +319,7 @@ export default function AIConcierge({ initialOpen = false }) {
                         ),
 
                         li: ({ children }) => (
-                          <li className="pl-1">{children}</li>
+                          <li className="pl-1 leading-snug">{children}</li>
                         ),
 
                         strong: ({ children }) => (

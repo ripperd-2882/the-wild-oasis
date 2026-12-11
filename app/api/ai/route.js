@@ -606,20 +606,17 @@ export async function POST(request) {
 
     // 8. Return the reply without exposing the Gemini interaction ID.
     // Build structured data for available cabin cards.
-    const availableCabins = Array.from(availabilityResults.values())
+    const availableCabins = availabilityResults
       .filter((result) => result.available)
-      .map((result) => [
-        result.cabinNumber,
-        {
-          cabinNumber: result.cabinNumber,
-          cabinName: result.cabinName,
-          startDate: result.startDate,
-          endDate: result.endDate,
-          available: result.available,
-          maxCapacity: result.maxCapacity,
-          nightlyPrice: result.nightlyPrice,
-        },
-      ]);
+      .map((result) => ({
+        cabinNumber: result.cabinNumber,
+        cabinName: result.cabinName,
+        startDate: result.startDate,
+        endDate: result.endDate,
+        available: result.available,
+        maxCapacity: result.maxCapacity,
+        nightlyPrice: result.nightlyPrice,
+      }));
 
     const response = NextResponse.json({
       reply: interaction.output_text,
