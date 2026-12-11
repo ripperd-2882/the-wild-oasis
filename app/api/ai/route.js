@@ -134,7 +134,11 @@ async function getCabinsForAI() {
   return await getCabins();
 }
 
-async function checkAvailabilityForAI({ cabinNumber, startDate, endDate }) {
+async function getCabinAvailabilityDetails({
+  cabinNumber,
+  startDate,
+  endDate,
+}) {
   // 1. Validate the guest-facing cabin number.
   if (!Number.isInteger(cabinNumber) || cabinNumber < 1 || cabinNumber > 8) {
     throw new Error("Cabin number must be an integer from 1 to 8.");
@@ -151,11 +155,8 @@ async function checkAvailabilityForAI({ cabinNumber, startDate, endDate }) {
   // 3. Parse dates as UTC calendar dates.
   const parseDateOnly = (date) => {
     const [year, month, day] = date.split("-").map(Number);
-
     const parsedDate = new Date(Date.UTC(year, month - 1, day));
 
-    // Reject dates that JavaScript would otherwise normalize,
-    // such as February 30.
     if (
       parsedDate.getUTCFullYear() !== year ||
       parsedDate.getUTCMonth() !== month - 1 ||
@@ -170,7 +171,7 @@ async function checkAvailabilityForAI({ cabinNumber, startDate, endDate }) {
   parseDateOnly(startDate);
   parseDateOnly(endDate);
 
-  // 4. Use the UTC calendar date consistently.
+  // 4. Check requested dates.
   const today = new Date().toISOString().slice(0, 10);
 
   if (startDate < today) {
@@ -181,19 +182,37 @@ async function checkAvailabilityForAI({ cabinNumber, startDate, endDate }) {
     throw new Error("The check-out date must be after the check-in date.");
   }
 
-  // 5. Look up the cabin using its guest-facing number.
+  // 5. Fetch the cabin only once.
   const cabin = await getCabinByNumber(cabinNumber);
 
-  // 6. Ask the existing data-service function to check availability.
+  // 6. Check availability.
   const available = await checkCabinAvailability(cabin.id, startDate, endDate);
 
-  // 7. Return verified data to the AI tool caller.
   return {
+    cabin,
+    available,
     cabinNumber,
-    cabinName: cabin.name,
     startDate,
     endDate,
-    available,
+  };
+}
+
+// Public function used by the AI availability tool.
+async function checkAvailabilityForAI({ cabinNumber, startDate, endDate }) {
+  const result = await getCabinAvailabilityDetails({
+    cabinNumber,
+    startDate,
+    endDate,
+  });
+
+  return {
+    cabinNumber: result.cabinNumber,
+    cabinName: result.cabin.name,
+    startDate: result.startDate,
+    endDate: result.endDate,
+    available: result.available,
+    maxCapacity: result.cabin.maxCapacity,
+    nightlyPrice: result.cabin.regularPrice - result.cabin.discount,
   };
 }
 
@@ -356,13 +375,15 @@ async function prepareReservationForAI({
     throw new Error("Invalid guest count or observations.");
   }
 
-  const availability = await checkAvailabilityForAI({
+  // Fetch cabin and check availability together.
+  const availability = await getCabinAvailabilityDetails({
     cabinNumber,
     startDate,
     endDate,
   });
 
-  const cabin = await getCabinByNumber(cabinNumber);
+  // Reuse the cabin already fetched above.
+  const cabin = availability.cabin;
 
   if (numGuests > cabin.maxCapacity) {
     throw new Error(
@@ -486,7 +507,6 @@ export async function POST(request) {
     let reservationProposal = null;
 
     let availabilityResults = [];
-    let cabinsData = [];
 
     // 6. Continue the Gemini interaction and handle tool calls.
     while (true) {
@@ -539,11 +559,6 @@ export async function POST(request) {
           )} ms | Success: ${toolResult.success}`,
         );
 
-        // Capture cabin information for the frontend.
-        if (step.name === "get_cabins" && toolResult.success) {
-          cabinsData = toolResult.data;
-        }
-
         // Capture verified availability results.
         if (step.name === "check_availability" && toolResult.success) {
           availabilityResults.push(toolResult.data);
@@ -591,32 +606,20 @@ export async function POST(request) {
 
     // 8. Return the reply without exposing the Gemini interaction ID.
     // Build structured data for available cabin cards.
-    const availableCabins = [
-      ...new Map(
-        availabilityResults
-          .filter((result) => result.available)
-          .map((result) => {
-            const cabin = cabinsData.find(
-              (item) => Number(item.name) === result.cabinNumber,
-            );
-
-            return [
-              result.cabinNumber,
-              {
-                cabinNumber: result.cabinNumber,
-                cabinName: result.cabinName,
-                startDate: result.startDate,
-                endDate: result.endDate,
-                available: result.available,
-                maxCapacity: cabin?.maxCapacity ?? null,
-                nightlyPrice: cabin
-                  ? cabin.regularPrice - cabin.discount
-                  : null,
-              },
-            ];
-          }),
-      ).values(),
-    ];
+    const availableCabins = Array.from(availabilityResults.values())
+      .filter((result) => result.available)
+      .map((result) => [
+        result.cabinNumber,
+        {
+          cabinNumber: result.cabinNumber,
+          cabinName: result.cabinName,
+          startDate: result.startDate,
+          endDate: result.endDate,
+          available: result.available,
+          maxCapacity: result.maxCapacity,
+          nightlyPrice: result.nightlyPrice,
+        },
+      ]);
 
     const response = NextResponse.json({
       reply: interaction.output_text,
