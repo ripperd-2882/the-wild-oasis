@@ -59,7 +59,7 @@ const getCabinsTool = {
 
 const checkAvailabilityTool = {
   type: "function",
-  name: "check_availability",
+  name: "evaluate_cabin_for_stay",
   description:
     "Checks whether a specific cabin is available for a guest's requested date range. Use this when the guest only wants to check availability and is not yet asking to prepare a reservation. If the guest wants to book and has provided all required booking details, use prepare_reservation_ai directly instead.",
   parameters: {
@@ -203,7 +203,7 @@ async function getCabinAvailabilityDetails({
 }
 
 // Public function used by the AI availability tool.
-async function checkAvailabilityForAI({
+async function evaluateCabinForStay({
   cabinNumber,
   startDate,
   endDate,
@@ -240,7 +240,7 @@ async function checkAvailabilityForAI({
 const availableFunctions = {
   get_cabin: getCabinForAI,
   get_cabins: getCabinsForAI,
-  check_availability: checkAvailabilityForAI,
+  evaluate_cabin_for_stay: evaluateCabinForStay,
   prepare_reservation_ai: prepareReservationForAI,
 };
 
@@ -308,14 +308,14 @@ async function createInteraction(model, input, previousInteractionId) {
 
       When a guest only wants to check whether a cabin
       is available for specific dates, use the
-      check_availability tool.
+      evaluate_cabin_for_stay tool.
 
       When a guest wants to make a reservation and has
       provided the cabin number, check-in date,
       check-out date, and number of guests:
 
       - Use prepare_reservation_ai directly.
-      - Do not call check_availability separately first.
+      - Do not call evaluate_cabin_for_stay separately first.
       - The prepare_reservation_ai tool already checks
         availability, capacity, dates, and price.
       - If any required booking details are missing,
@@ -343,7 +343,7 @@ async function createInteraction(model, input, previousInteractionId) {
       - Do not treat a tool call as proof of guest consent.
 
       - When the guest specifies a number of guests, always pass
-        that number as numGuests when calling check_availability.
+        that number as numGuests when calling evaluate_cabin_for_stay.
       - Do not omit the guest count when it is provided.
       - Do not describe a cabin as suitable for the guest's party
         unless the application confirms its capacity is sufficient.
@@ -587,7 +587,7 @@ export async function POST(request) {
         );
 
         // Capture verified availability results.
-        if (step.name === "check_availability" && toolResult.success) {
+        if (step.name === "evaluate_cabin_for_stay" && toolResult.success) {
           availabilityResults.push(toolResult.data);
         }
 
