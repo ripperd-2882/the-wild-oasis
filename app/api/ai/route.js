@@ -285,6 +285,13 @@ async function createInteraction(model, input, previousInteractionId) {
       - If information is unavailable, say so clearly.
       - Do not claim that a cabin is available unless availability has been verified by the application.
       - Use information returned by the available tools as the source of truth.
+      - All cabin prices and reservation amounts are in USD ($).
+      - Always display prices using the USD currency symbol ($).
+      - Never use EUR (€) or another currency.
+      - Never tell guests to use the website, booking page,
+        or another interface to complete their reservation.
+      - All reservation-related assistance should be handled
+        through the AI Concierge and its integrated booking workflow.
 
       ## Current date and date handling
 

@@ -578,7 +578,7 @@ export default function AIConcierge({ initialOpen = false }) {
                             Sign in to continue
                           </a>
                         </div>
-                      ) : (
+                      ) : bookingStatus[index] !== "confirmed" ? (
                         <button
                           type="button"
                           onClick={() =>
@@ -593,7 +593,7 @@ export default function AIConcierge({ initialOpen = false }) {
                               ? "Try again"
                               : "Continue to booking"}
                         </button>
-                      )}
+                      ) : null}
 
                       {bookingErrors[index] && (
                         <p className="text-sm text-red-400 mt-2">
