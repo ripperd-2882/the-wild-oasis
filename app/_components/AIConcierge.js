@@ -6,10 +6,13 @@ import { useState } from "react";
 function formatDate(dateString) {
   if (!dateString) return "—";
 
-  // Avoid timezone-related date shifts for YYYY-MM-DD values.
-  const [year, month, day] = dateString.split("-").map(Number);
+  const dateOnly = dateString.slice(0, 10);
+
+  const [year, month, day] = dateOnly.split("-").map(Number);
 
   const date = new Date(year, month - 1, day);
+
+  if (Number.isNaN(date.getTime())) return "—";
 
   return date.toLocaleDateString("en-US", {
     day: "numeric",
