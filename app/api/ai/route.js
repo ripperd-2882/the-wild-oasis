@@ -60,8 +60,9 @@ const getCabinsTool = {
 const checkAvailabilityTool = {
   type: "function",
   name: "evaluate_cabin_for_stay",
+
   description:
-    "Checks whether a specific cabin is available for a guest's requested date range. Use this when the guest only wants to check availability and is not yet asking to prepare a reservation. If the guest wants to book and has provided all required booking details, use prepare_reservation_ai directly instead.",
+    "Evaluates a specific cabin for a guest's requested stay. Checks date availability, verifies whether the cabin can accommodate the requested number of guests when provided, and returns cabin capacity and nightly pricing. Use this when the guest wants to evaluate a cabin for specific dates but is not yet preparing a reservation. If the guest wants to book and has provided all required booking details, use prepare_reservation_ai directly instead.",
   parameters: {
     type: "object",
     properties: {
